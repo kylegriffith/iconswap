@@ -73,7 +73,8 @@ Resolve these with `SHGetKnownFolderPath` where possible, not hard-coded strings
 
 ### Rules and persistence
 - Config lives in `%LocalAppData%\IconSwap\config.json`: custom logo folders, settings, and a list of **rules**.
-- A rule matches shortcuts by **target executable** (e.g. `...\brave.exe`), not just by `.lnk` path, so a shortcut recreated or newly pinned by an updater still gets the icon.
+- A rule matches shortcuts by **target executable and arguments** (e.g. `...\brave.exe` with no arguments), not by `.lnk` path, so a shortcut recreated or newly pinned by an updater still gets the icon.
+- Arguments are part of the match because browser web apps (PWAs) can share the browser's executable; a rule for the browser must not change their icons.
 - **Keep icons applied** (toggle, on by default): registers `IconSwap.exe --background` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin needed). Background mode re-applies all rules once at login, then uses `FileSystemWatcher` on the scanned folders with a debounce (~2 seconds) and re-applies when a matching shortcut changes. It shows a tray icon with Open and Exit.
 - Turning the toggle off removes the Run entry.
 
@@ -143,7 +144,7 @@ Each phase ends with a working, tested, committed state and a merged PR.
 - Milestone: do the Phase 1 milestone entirely through the UI.
 
 **Phase 3: Keep icons applied**
-- Rules matched by target exe, `--reapply`, `--background` with watcher, debounce, tray icon, HKCU Run registration toggle.
+- Rules matched by target exe and arguments, `--reapply`, `--background` with watcher, debounce, tray icon, HKCU Run registration toggle.
 - Milestone: change Brave's icon, simulate an updater by overwriting the `.lnk` with a fresh copy, confirm the custom icon comes back within seconds.
 
 **Phase 4: All-users shortcuts**

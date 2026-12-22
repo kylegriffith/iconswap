@@ -20,7 +20,7 @@ public class ConfigStoreTests
     {
         using var temp = new TempFolder();
         var store = new ConfigStore(Path.Combine(temp.Path, "new folder", "config.json"));
-        var rule = new IconRule("1", @"C:\brave.exe", @"C:\brave.ico");
+        var rule = new IconRule("1", @"C:\brave.exe", "--app-id=abc", @"C:\brave.ico");
         var original = new OriginalIcon(@"C:\Brave.lnk", new IconLocation("", 0));
 
         store.Save(new AppConfig { Rules = [rule], OriginalIcons = [original] });

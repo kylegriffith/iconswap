@@ -29,9 +29,26 @@ public class ConfigStoreTests
         Assert.Equal([original], store.Load().OriginalIcons);
     }
 
+    [Fact]
+    public void SettingsAreSavedWithoutTouchingTheRest()
+    {
+        using var temp = new TempFolder();
+        var store = new ConfigStore(temp.File("config.json"));
+        store.Save(new AppConfig { OriginalIcons = [new(@"C:\a.lnk", new IconLocation("", 0))] });
+
+        store.Update(config => config with { Theme = AppTheme.Dark, CustomIconFolders = [@"C:\logos"] });
+
+        var loaded = store.Load();
+        Assert.Equal(AppTheme.Dark, loaded.Theme);
+        Assert.Equal([@"C:\logos"], loaded.CustomIconFolders);
+        Assert.Single(loaded.OriginalIcons);
+        Assert.Contains("\"Dark\"", File.ReadAllText(temp.File("config.json")));
+    }
+
     [Theory]
     [InlineData("{ not json")]
     [InlineData("null")]
+    [InlineData("""{ "theme": "Purple" }""")]
     [InlineData("""{ "originalIcons": [{ "shortcutPath": "C:\\a.lnk" }] }""")]
     public void DamagedFileIsReportedInsteadOfReplaced(string content)
     {

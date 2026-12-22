@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace IconSwap.Core;
 
@@ -11,7 +12,11 @@ public sealed class ConfigStore(string file)
         // Fail on missing or null values instead of handing out half-filled objects.
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
+        // Save enums as readable names instead of numbers.
+        Converters = { new JsonStringEnumConverter() },
     };
+
+    private readonly Lock _lock = new();
 
     public AppConfig Load()
     {
@@ -29,6 +34,15 @@ public sealed class ConfigStore(string file)
         {
             // Don't fall back to an empty config: the next save would erase the original-icon backups.
             throw new InvalidDataException($"The config file is damaged: {file}. {e.Message}", e);
+        }
+    }
+
+    /// <summary>Loads the config, changes it and saves it, without another thread getting in between.</summary>
+    public void Update(Func<AppConfig, AppConfig> change)
+    {
+        lock (_lock)
+        {
+            Save(change(Load()));
         }
     }
 

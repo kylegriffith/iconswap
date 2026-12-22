@@ -1,6 +1,7 @@
 <Application x:Class="IconSwap.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -9,6 +10,21 @@
                 <ui:ThemesDictionary Theme="Light" />
                 <ui:ControlsDictionary />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Glass: how much black lies over the blurred background (0 = none, 1 = solid black).
+                 This is the default; the "Glass darkness" slider in Settings replaces it. -->
+            <sys:Double x:Key="GlassTintOpacity">0.25</sys:Double>
+            <!-- Glass: how visible the cards behind the icons and the preview are. -->
+            <sys:Double x:Key="GlassCardOpacity">0.7</sys:Double>
+
+            <!-- Goes behind a card's content, so only the card is see-through and not the content. -->
+            <Style x:Key="GlassCard" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Opacity" Value="{DynamicResource GlassCardOpacity}" />
+            </Style>
             <BooleanToVisibilityConverter x:Key="VisibleIfTrue" />
         </ResourceDictionary>
     </Application.Resources>

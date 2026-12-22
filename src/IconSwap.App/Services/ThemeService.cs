@@ -8,6 +8,9 @@ namespace IconSwap.App.Services;
 /// <summary>Switches between light and dark, and chooses the see-through window background.</summary>
 public sealed class ThemeService
 {
+    // The name in App.xaml.
+    private const string GlassTintKey = "GlassTintOpacity";
+
     private Window? _window;
     private bool _isFollowingSystem;
 
@@ -17,6 +20,14 @@ public sealed class ThemeService
     /// </summary>
     public static WindowBackdropType Backdrop { get; } =
         WindowBackdrop.IsSupported(WindowBackdropType.Acrylic) ? WindowBackdropType.Acrylic : WindowBackdropType.Mica;
+
+    /// <summary>How much black lies over the blurred background, from 0 to 1.</summary>
+    public double GlassDarkness
+    {
+        get => (double)Application.Current.Resources[GlassTintKey];
+        // Everything that uses {DynamicResource GlassTintOpacity} updates by itself.
+        set => Application.Current.Resources[GlassTintKey] = Math.Clamp(value, 0, 1);
+    }
 
     /// <summary>Call once, when the main window has loaded.</summary>
     public void Attach(Window window, AppTheme theme)

@@ -24,6 +24,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         var config = configStore.Load();
         IconFolders = new ObservableCollection<string>(config.CustomIconFolders);
         _theme = config.Theme;
+        _glassDarkness = config.GlassDarkness ?? themes.GlassDarkness;
+        themes.GlassDarkness = _glassDarkness;
     }
 
     /// <summary>Raised after a folder was added or removed, so the icon picker can reload.</summary>
@@ -45,6 +47,22 @@ public sealed partial class SettingsViewModel : ObservableObject
             {
                 _configStore.Update(config => config with { Theme = value });
                 _themes.Apply(value);
+            }
+        }
+    }
+
+    private double _glassDarkness;
+
+    /// <summary>From 0 (clear) to 0.6. The slider moves in steps, so this saves only a few times.</summary>
+    public double GlassDarkness
+    {
+        get => _glassDarkness;
+        set
+        {
+            if (SetProperty(ref _glassDarkness, value))
+            {
+                _themes.GlassDarkness = value;
+                _configStore.Update(config => config with { GlassDarkness = value });
             }
         }
     }

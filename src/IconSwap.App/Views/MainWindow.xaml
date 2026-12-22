@@ -4,11 +4,11 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:IconSwap.App.Views"
                  Title="IconSwap"
+                 Icon="/IconSwap;component/Assets/IconSwap.ico"
                  Width="1160" Height="780" MinWidth="960" MinHeight="600"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True">
-    <!-- A light see-through tint, so text stays readable whatever is behind the window. -->
-    <Grid Background="{DynamicResource LayerFillColorDefaultBrush}">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -16,7 +16,15 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Title="IconSwap" />
+        <!-- From back to front: the blurred background, a dark tint, and a light layer that keeps text readable. -->
+        <Border Grid.RowSpan="4" Background="Black" Opacity="{DynamicResource GlassTintOpacity}" />
+        <Border Grid.RowSpan="4" Background="{DynamicResource LayerFillColorDefaultBrush}" />
+
+        <ui:TitleBar Title="IconSwap">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="/IconSwap;component/Assets/IconSwap.ico" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
 
         <DockPanel Grid.Row="1" Margin="16,0,16,12" LastChildFill="False">
             <TextBlock FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center">

@@ -34,6 +34,7 @@ IconSwap/
 ├─ tests/
 │  └─ IconSwap.Core.Tests/
 ├─ assets/
+│  ├─ app/                  the app's own icon (exe, title bar, tray, installer)
 │  └─ icons/                bundled images + SOURCES.md (origin and license of each)
 ├─ .github/
 │  ├─ workflows/            ci.yml, release.yml
@@ -98,7 +99,7 @@ Write a simple rolling log to `%LocalAppData%\IconSwap\logs\`. Log every shortcu
 
 ## UI (IconSwap.App)
 
-- **Look:** `FluentWindow` with an Acrylic backdrop (Mica if Acrylic is unavailable), content extended into the title bar, see-through panels and card brushes instead of solid fills.
+- **Look:** `FluentWindow` with an Acrylic backdrop (Mica if Acrylic is unavailable), content extended into the title bar, see-through panels and card brushes instead of solid fills. A black tint (`GlassTintOpacity` in `App.xaml`, adjustable with the Glass darkness slider) lies between the backdrop and the content.
 - **Main window:** a searchable list of detected shortcuts, grouped by app (same target exe), showing the current icon, name, and location.
 - **Icon picker:** a grid of bundled icons plus icons from the user's custom folders, a search box, and a **Browse…** button (file dialog for a single `.png`/`.ico`). Show a preview at 16/32/256 px before applying.
 - Buttons: **Apply**, **Restore original**, **Restart Explorer**.
@@ -156,11 +157,12 @@ Each phase ends with a working, tested, committed state and a merged PR.
 - "Needs admin" detection and `--apply-elevated` flow.
 
 **Phase 5: Packaging and releases**
+- Use `assets/app/IconSwap.ico` for the installer: pass it to `vpk pack` with `--icon` (also used for `Setup.exe` and the Installed apps entry).
 - Velopack integration (`VelopackApp.Build().Run()` at startup, update check in Settings).
 - `release.yml`: on tags `v*.*.*`, publish self-contained `win-x64`, `vpk pack`, upload to GitHub Releases.
 - Milestone: install from a release, then install an update through the app.
 
 **Phase 6: Polish for the public**
-- App icon, README with screenshots/GIF and install instructions, CONTRIBUTING.md, issue and PR templates, `assets/icons/SOURCES.md` complete.
+- README with screenshots/GIF and install instructions, CONTRIBUTING.md, issue and PR templates, `assets/icons/SOURCES.md` complete.
 
 **Later (not now):** code signing, winget manifest, `.svg` input, extracting icons from `.exe`/`.dll`, ARM64 build.

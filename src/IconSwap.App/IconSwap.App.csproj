@@ -5,6 +5,8 @@
     <UseWPF>true</UseWPF>
     <!-- The program people run is IconSwap.exe, not IconSwap.App.exe. -->
     <AssemblyName>IconSwap</AssemblyName>
+    <!-- The icon of IconSwap.exe in Explorer and on the taskbar. -->
+    <ApplicationIcon>..\..\assets\app\IconSwap.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,6 +22,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\IconSwap.Core\IconSwap.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built into the program, for the title bar and tray icon. -->
+    <Resource Include="..\..\assets\app\IconSwap.ico" Link="Assets\IconSwap.ico" />
   </ItemGroup>
 
   <ItemGroup>

@@ -8,6 +8,17 @@
                       ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
         </ui:CardControl>
 
+        <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon DarkTheme24}" Header="Glass darkness">
+            <StackPanel Orientation="Horizontal">
+                <Slider Width="180" VerticalAlignment="Center" AutomationProperties.Name="Glass darkness"
+                        Minimum="0" Maximum="0.6" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                        SmallChange="0.05" LargeChange="0.1" IsMoveToPointEnabled="True"
+                        Value="{Binding GlassDarkness}" />
+                <TextBlock Width="40" TextAlignment="Right" VerticalAlignment="Center"
+                           Text="{Binding GlassDarkness, StringFormat={}{0:0%}}" />
+            </StackPanel>
+        </ui:CardControl>
+
         <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon DocumentText24}" Header="Log files">
             <ui:Button Content="Open folder" Command="{Binding OpenLogFolderCommand}" />
         </ui:CardControl>

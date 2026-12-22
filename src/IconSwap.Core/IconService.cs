@@ -22,9 +22,9 @@ public sealed class IconService(
         if (isFirstChange)
         {
             // "with" copies a record with some values replaced, like dataclasses.replace().
-            configStore.Save(config with
+            configStore.Update(current => current with
             {
-                OriginalIcons = [.. config.OriginalIcons, new OriginalIcon(shortcutPath, before)],
+                OriginalIcons = [.. current.OriginalIcons, new OriginalIcon(shortcutPath, before)],
             });
         }
 
@@ -34,7 +34,7 @@ public sealed class IconService(
         }
         catch when (isFirstChange)
         {
-            configStore.Save(config);
+            RemoveOriginal(shortcutPath);
             throw;
         }
 
@@ -50,12 +50,19 @@ public sealed class IconService(
             ?? throw new InvalidOperationException($"IconSwap has not changed this shortcut: {shortcutPath}");
 
         Change(shortcutPath, editor.Read(shortcutPath).Icon, original.Icon);
-        configStore.Save(config with
-        {
-            OriginalIcons = [.. config.OriginalIcons.Where(entry => entry != original)],
-        });
+        RemoveOriginal(shortcutPath);
         return original.Icon;
     }
+
+    /// <summary>The shortcuts that can be restored.</summary>
+    public IReadOnlySet<string> GetChangedShortcuts() =>
+        configStore.Load().OriginalIcons.Select(entry => entry.ShortcutPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private void RemoveOriginal(string shortcutPath) =>
+        configStore.Update(config => config with
+        {
+            OriginalIcons = [.. config.OriginalIcons.Where(entry => !IsFor(entry, shortcutPath))],
+        });
 
     private void Change(string shortcutPath, IconLocation before, IconLocation after)
     {
@@ -65,8 +72,10 @@ public sealed class IconService(
     }
 
     private static OriginalIcon? FindOriginal(AppConfig config, string shortcutPath) =>
-        config.OriginalIcons.FirstOrDefault(
-            entry => entry.ShortcutPath.Equals(shortcutPath, StringComparison.OrdinalIgnoreCase));
+        config.OriginalIcons.FirstOrDefault(entry => IsFor(entry, shortcutPath));
+
+    private static bool IsFor(OriginalIcon entry, string shortcutPath) =>
+        entry.ShortcutPath.Equals(shortcutPath, StringComparison.OrdinalIgnoreCase);
 
     private static string CheckShortcut(string shortcutPath)
     {

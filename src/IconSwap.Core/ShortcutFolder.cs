@@ -3,6 +3,8 @@ namespace IconSwap.Core;
 /// <summary>A folder to scan. All-users folders can only be edited by an administrator.</summary>
 public sealed record ShortcutFolder(string Path, string Label, bool Recursive, bool NeedsAdmin)
 {
+    public const string TaskbarLabel = "Taskbar";
+
     /// <summary>The folders Windows uses for the Start Menu, desktop and taskbar.</summary>
     /// <remarks>
     /// GetFolderPath calls Windows' SHGetKnownFolderPath, so redirected folders (such as a
@@ -25,7 +27,7 @@ public sealed record ShortcutFolder(string Path, string Label, bool Recursive, b
             new(desktop, "Desktop", false, false),
             new(profileDesktop, "Desktop", false, false),
             new(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Desktop (all users)", false, true),
-            new(taskbar, "Taskbar", false, false),
+            new(taskbar, TaskbarLabel, false, false),
         ];
 
         // The two Desktop paths are the same unless the Desktop was redirected.

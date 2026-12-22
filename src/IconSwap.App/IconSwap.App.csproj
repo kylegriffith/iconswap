@@ -8,7 +8,25 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- UseWPF removes System.IO from the automatic usings; add it back. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\IconSwap.Core\IconSwap.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Copies the bundled icons next to IconSwap.exe. -->
+    <Content Include="..\..\assets\icons\**\*.png;..\..\assets\icons\**\*.ico"
+             LinkBase="assets\icons"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

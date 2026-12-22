@@ -14,7 +14,7 @@ dotnet test
 dotnet run --project src/IconSwap.App
 ```
 
-The app window is still empty. Until it is ready, a small command-line tool can change icons:
+There is also a small command-line tool, mainly for testing:
 
 ```
 dotnet run --project src/IconSwap.Cli -- list chrome

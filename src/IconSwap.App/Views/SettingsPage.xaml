@@ -1,0 +1,40 @@
+<UserControl x:Class="IconSwap.App.Views.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel MaxWidth="720" HorizontalAlignment="Left" MinWidth="560">
+        <ui:CardControl Icon="{ui:SymbolIcon Color24}" Header="Theme">
+            <ComboBox MinWidth="140" AutomationProperties.Name="Theme"
+                      ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
+        </ui:CardControl>
+
+        <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon DocumentText24}" Header="Log files">
+            <ui:Button Content="Open folder" Command="{Binding OpenLogFolderCommand}" />
+        </ui:CardControl>
+
+        <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon Folder24}">
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Text="Icon folders" />
+                    <TextBlock Text="Images in these folders and their subfolders appear in the icon picker." FontSize="12"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:Button Content="Add folder" Icon="{ui:SymbolIcon Add24}" Command="{Binding AddFolderCommand}" />
+        </ui:CardControl>
+        <ItemsControl ItemsSource="{Binding IconFolders}" Margin="16,8,0,0" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="0,0,0,4">
+                        <!-- Here the DataContext is the folder's path, so the command is looked up on the list. -->
+                        <ui:Button DockPanel.Dock="Right" Content="Remove" Icon="{ui:SymbolIcon Delete24}"
+                                   Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                   CommandParameter="{Binding}" />
+                        <TextBlock Text="{Binding}" ToolTip="{Binding}" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

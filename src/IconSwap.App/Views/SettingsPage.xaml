@@ -3,9 +3,63 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <StackPanel MaxWidth="720" HorizontalAlignment="Left" MinWidth="560">
-        <ui:CardControl Icon="{ui:SymbolIcon Color24}" Header="Theme">
+        <ui:CardControl Icon="{ui:SymbolIcon Pin24}">
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Text="Keep icons applied" />
+                    <TextBlock FontSize="12" TextWrapping="Wrap" MaxWidth="400" HorizontalAlignment="Left"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                        Puts your icons back after app updates. Starts with Windows and
+                        shows an icon next to the clock. Shortcuts shared by all users
+                        aren't included, because they need an administrator.
+                    </TextBlock>
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch AutomationProperties.Name="Keep icons applied" IsChecked="{Binding KeepIconsApplied}" />
+        </ui:CardControl>
+
+        <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon Color24}" Header="Theme">
             <ComboBox MinWidth="140" AutomationProperties.Name="Theme"
                       ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
+        </ui:CardControl>
+
+        <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon DarkTheme24}" Header="Glass darkness">
+            <StackPanel Orientation="Horizontal">
+                <Slider Width="180" VerticalAlignment="Center" AutomationProperties.Name="Glass darkness"
+                        Minimum="0" Maximum="0.6" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                        SmallChange="0.05" LargeChange="0.1" IsMoveToPointEnabled="True"
+                        Value="{Binding GlassDarkness}" />
+                <TextBlock Width="40" TextAlignment="Right" VerticalAlignment="Center"
+                           Text="{Binding GlassDarkness, StringFormat={}{0:0%}}" />
+            </StackPanel>
+        </ui:CardControl>
+
+        <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon ArrowDownload24}">
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Text="{Binding Version, StringFormat=IconSwap {0}}" />
+                    <TextBlock FontSize="12" TextWrapping="Wrap" MaxWidth="330" HorizontalAlignment="Left"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="{Binding UpdateStatus}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UpdateStatus}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </ui:CardControl.Header>
+            <Grid>
+                <ui:Button Content="Check for updates" Command="{Binding CheckForUpdatesCommand}" />
+                <!-- Covers the button above once there is something to install. -->
+                <ui:Button Content="Restart and update" Appearance="Primary" HorizontalAlignment="Stretch"
+                           Command="{Binding InstallUpdateCommand}"
+                           Visibility="{Binding IsUpdateReady, Converter={StaticResource VisibleIfTrue}}" />
+            </Grid>
         </ui:CardControl>
 
         <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon DocumentText24}" Header="Log files">

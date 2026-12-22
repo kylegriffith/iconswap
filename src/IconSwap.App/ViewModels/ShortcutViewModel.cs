@@ -11,6 +11,11 @@ namespace IconSwap.App.ViewModels;
 /// </remarks>
 public sealed partial class ShortcutViewModel(ScannedShortcut scanned, AppGroup group) : ObservableObject
 {
+    public ScannedShortcut Scanned { get; } = scanned;
+
+    /// <summary>Shortcuts with the same identity are changed together.</summary>
+    public AppIdentity App { get; } = AppIdentity.For(scanned.Shortcut);
+
     public string ShortcutPath { get; } = scanned.Shortcut.ShortcutPath;
 
     public string Name { get; } = scanned.Shortcut.Name;

@@ -7,7 +7,7 @@ public sealed class FileLog(string folder, TimeProvider clock) : IAppLog
 {
     public const int FilesToKeep = 14;
 
-    private readonly Lock _lock = new();
+    private readonly CrossProcessLock _lock = new(folder);
 
     public void Write(string message)
     {
@@ -15,8 +15,7 @@ public sealed class FileLog(string folder, TimeProvider clock) : IAppLog
         var file = Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"iconswap-{now:yyyy-MM-dd}.log"));
         var line = string.Create(CultureInfo.InvariantCulture, $"{now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}");
 
-        // Only one thread at a time may run this block.
-        lock (_lock)
+        _lock.Run(() =>
         {
             Directory.CreateDirectory(folder);
             var isNewFile = !File.Exists(file);
@@ -26,7 +25,7 @@ public sealed class FileLog(string folder, TimeProvider clock) : IAppLog
             {
                 DeleteOldFiles();
             }
-        }
+        });
     }
 
     private void DeleteOldFiles()

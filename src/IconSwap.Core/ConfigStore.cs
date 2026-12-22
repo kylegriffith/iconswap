@@ -16,9 +16,9 @@ public sealed class ConfigStore(string file)
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private readonly Lock _lock = new();
+    private readonly CrossProcessLock _lock = new(file);
 
-    public AppConfig Load()
+    public AppConfig Load() => _lock.Run(() =>
     {
         if (!File.Exists(file))
         {
@@ -35,20 +35,14 @@ public sealed class ConfigStore(string file)
             // Don't fall back to an empty config: the next save would erase the original-icon backups.
             throw new InvalidDataException($"The config file is damaged: {file}. {e.Message}", e);
         }
-    }
+    });
 
-    /// <summary>Loads the config, changes it and saves it, without another thread getting in between.</summary>
-    public void Update(Func<AppConfig, AppConfig> change)
-    {
-        lock (_lock)
-        {
-            Save(change(Load()));
-        }
-    }
+    /// <summary>Loads the config, changes it and saves it, without anyone else getting in between.</summary>
+    public void Update(Func<AppConfig, AppConfig> change) => _lock.Run(() => Save(change(Load())));
 
-    public void Save(AppConfig config)
+    public void Save(AppConfig config) => _lock.Run(() =>
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         AtomicFile.Write(file, JsonSerializer.SerializeToUtf8Bytes(config, _options));
-    }
+    });
 }

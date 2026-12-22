@@ -1,6 +1,6 @@
 namespace IconSwap.Core;
 
-/// <summary>Changes and restores shortcut icons, remembering what each shortcut looked like before.</summary>
+/// <summary>Changes and restores single shortcuts, remembering what each one looked like before.</summary>
 public sealed class IconService(
     IShortcutEditor editor,
     IShellNotifier notifier,
@@ -12,45 +12,38 @@ public sealed class IconService(
     public IconLocation SetIcon(string shortcutPath, string imagePath)
     {
         shortcutPath = CheckShortcut(shortcutPath);
-        var before = editor.Read(shortcutPath).Icon;
-        var config = configStore.Load();
         var icon = new IconLocation(icons.Import(imagePath), 0);
+        SetStoredIcon(shortcutPath, icon);
+        return icon;
+    }
+
+    /// <summary>Like <see cref="SetIcon"/>, for an icon that is already in the <see cref="IconStore"/>.</summary>
+    public void SetStoredIcon(string shortcutPath, IconLocation icon)
+    {
+        shortcutPath = CheckShortcut(shortcutPath);
 
         // Save the backup before touching the shortcut, so a crash in between can't lose it.
-        // Only the first change is recorded; later ones would record our own icon.
-        var isFirstChange = FindOriginal(config, shortcutPath) is null;
-        if (isFirstChange)
-        {
-            // "with" copies a record with some values replaced, like dataclasses.replace().
-            configStore.Update(current => current with
-            {
-                OriginalIcons = [.. current.OriginalIcons, new OriginalIcon(shortcutPath, before)],
-            });
-        }
-
+        var isFirstChange = BackUp(shortcutPath);
         try
         {
-            Change(shortcutPath, before, icon);
+            Change(shortcutPath, icon);
         }
         catch when (isFirstChange)
         {
-            RemoveOriginal(shortcutPath);
+            RemoveBackup(shortcutPath);
             throw;
         }
-
-        return icon;
     }
 
     /// <summary>Puts back the icon the shortcut had before the first change, and returns it.</summary>
     public IconLocation Restore(string shortcutPath)
     {
         shortcutPath = CheckShortcut(shortcutPath);
-        var config = configStore.Load();
-        var original = FindOriginal(config, shortcutPath)
+        var original = FindOriginal(configStore.Load(), shortcutPath)
             ?? throw new InvalidOperationException($"IconSwap has not changed this shortcut: {shortcutPath}");
 
-        Change(shortcutPath, editor.Read(shortcutPath).Icon, original.Icon);
-        RemoveOriginal(shortcutPath);
+        Change(shortcutPath, original.Icon);
+        RemoveBackup(shortcutPath);
         return original.Icon;
     }
 
@@ -58,20 +51,47 @@ public sealed class IconService(
     public IReadOnlySet<string> GetChangedShortcuts() =>
         configStore.Load().OriginalIcons.Select(entry => entry.ShortcutPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    private void RemoveOriginal(string shortcutPath) =>
+    /// <summary>
+    /// Remembers the shortcut's current icon. Does nothing and returns false if there already is a
+    /// backup, because the current icon would then be one of ours.
+    /// </summary>
+    internal bool BackUp(string shortcutPath)
+    {
+        if (FindOriginal(configStore.Load(), shortcutPath) is not null)
+        {
+            return false;
+        }
+
+        var icon = editor.Read(shortcutPath).Icon;
+        if (icons.Contains(icon))
+        {
+            // Pinning a shortcut we changed copies our icon along with it, so that is not the
+            // original. Fall back to the program's own icon.
+            icon = new IconLocation("", 0);
+        }
+
+        var original = new OriginalIcon(shortcutPath, icon);
+        // "with" copies a record with some values replaced, like dataclasses.replace().
+        configStore.Update(config => config with { OriginalIcons = [.. config.OriginalIcons, original] });
+        return true;
+    }
+
+    internal void RemoveBackup(string shortcutPath) =>
         configStore.Update(config => config with
         {
             OriginalIcons = [.. config.OriginalIcons.Where(entry => !IsFor(entry, shortcutPath))],
         });
 
-    private void Change(string shortcutPath, IconLocation before, IconLocation after)
+    /// <summary>Changes the icon without looking at the backups.</summary>
+    internal void Change(string shortcutPath, IconLocation icon)
     {
-        editor.SetIcon(shortcutPath, after);
-        log.Write($"Changed {shortcutPath}: {before} -> {after}");
+        var before = editor.Read(shortcutPath).Icon;
+        editor.SetIcon(shortcutPath, icon);
+        log.Write($"Changed {shortcutPath}: {before} -> {icon}");
         notifier.ShortcutChanged(shortcutPath);
     }
 
-    private static OriginalIcon? FindOriginal(AppConfig config, string shortcutPath) =>
+    internal static OriginalIcon? FindOriginal(AppConfig config, string shortcutPath) =>
         config.OriginalIcons.FirstOrDefault(entry => IsFor(entry, shortcutPath));
 
     private static bool IsFor(OriginalIcon entry, string shortcutPath) =>

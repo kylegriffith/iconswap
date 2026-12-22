@@ -34,7 +34,10 @@ IconSwap/
 ├─ tests/
 │  └─ IconSwap.Core.Tests/
 ├─ assets/
+│  ├─ app/                  the app's own icon (exe, title bar, tray, installer)
 │  └─ icons/                bundled images + SOURCES.md (origin and license of each)
+├─ scripts/                 pack.ps1: builds the installer (used by release.yml, also works locally)
+├─ .config/                 dotnet-tools.json: the version of the vpk tool
 ├─ .github/
 │  ├─ workflows/            ci.yml, release.yml
 │  └─ dependabot.yml
@@ -74,18 +77,25 @@ Resolve these with `SHGetKnownFolderPath` where possible, not hard-coded strings
 ### Rules and persistence
 - Config lives in `%LocalAppData%\IconSwap\config.json`: custom logo folders, settings, and a list of **rules**.
 - A rule matches shortcuts by **target executable and arguments** (e.g. `...\brave.exe` with no arguments), not by `.lnk` path, so a shortcut recreated or newly pinned by an updater still gets the icon.
-- Arguments are part of the match because browser web apps (PWAs) can share the browser's executable; a rule for the browser must not change their icons.
-- **Keep icons applied** (toggle, on by default): registers `IconSwap.exe --background` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin needed). Background mode re-applies all rules once at login, then uses `FileSystemWatcher` on the scanned folders with a debounce (~2 seconds) and re-applies when a matching shortcut changes. It shows a tray icon with Open and Exit.
+- Arguments are part of the match because browser web apps (PWAs) can share the browser's executable; a rule for the browser must not change their icons. Brave and other Chromium browsers add `--source-shortcut-location=...` depending on where a shortcut was placed; that argument is ignored.
+- Shortcuts without a file target (File Explorer, Store apps) are matched by their `.lnk` path.
+- All shortcuts of the same app (same match) are changed and restored together.
+- **Keep icons applied** (toggle, on by default): registers `IconSwap.exe --background` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin needed). Background mode re-applies all rules once at login, then uses `FileSystemWatcher` on the scanned folders with a debounce (~2 seconds) and re-applies when a matching shortcut changes. It shows a tray icon with Open and Exit. It runs only while there is at least one rule, and ends by itself when the toggle is turned off or everything is restored.
+- All-users shortcuts are not re-applied in the background, because that would need a UAC prompt.
+- A rule is **paused** during a restore or an open UAC prompt, so the background process does not undo it. Config and log files are shared between processes and guarded by `CrossProcessLock`.
 - Turning the toggle off removes the Run entry.
 
 ### Elevation
 - The main app always runs **non-elevated**.
-- Shortcuts that need admin (all-users locations) are listed with a "needs admin" badge. Applying to them launches `IconSwap.exe --apply-elevated <rule-id>` with a UAC prompt, only when the user clicks.
+- Shortcuts that need admin (all-users locations) are listed with a "needs admin" badge. Applying to them launches `IconSwap.exe --apply-elevated <rule-id>` with a UAC prompt, only when the user clicks. Restoring them uses `--restore-elevated <rule-id>` in the same way.
+- The elevated process only edits shortcuts in the all-users folders. The normal app writes the config (rule and backups) before it and verifies the result after it.
 
 ### Command-line modes (App)
-- `--background`: tray / watcher mode described above
+- `--background`: tray / watcher mode described above (single instance)
 - `--reapply`: re-apply all rules once and exit
 - `--apply-elevated <rule-id>`: used internally for admin-only shortcuts
+- `--restore-elevated <rule-id>`: the same, for Restore original
+- No arguments: opens the window, or brings an already open one to the front
 
 ### Logging
 Write a simple rolling log to `%LocalAppData%\IconSwap\logs\`. Log every shortcut change (path, old icon, new icon) so bug reports are easy to diagnose.
@@ -94,6 +104,7 @@ Write a simple rolling log to `%LocalAppData%\IconSwap\logs\`. Log every shortcu
 
 ## UI (IconSwap.App)
 
+- **Look:** `FluentWindow` with an Acrylic backdrop (Mica if Acrylic is unavailable), content extended into the title bar, see-through panels and card brushes instead of solid fills. A black tint (`GlassTintOpacity` in `App.xaml`, adjustable with the Glass darkness slider) lies between the backdrop and the content.
 - **Main window:** a searchable list of detected shortcuts, grouped by app (same target exe), showing the current icon, name, and location.
 - **Icon picker:** a grid of bundled icons plus icons from the user's custom folders, a search box, and a **Browse…** button (file dialog for a single `.png`/`.ico`). Show a preview at 16/32/256 px before applying.
 - Buttons: **Apply**, **Restore original**, **Restart Explorer**.
@@ -147,15 +158,20 @@ Each phase ends with a working, tested, committed state and a merged PR.
 - Rules matched by target exe and arguments, `--reapply`, `--background` with watcher, debounce, tray icon, HKCU Run registration toggle.
 - Milestone: change Brave's icon, simulate an updater by overwriting the `.lnk` with a fresh copy, confirm the custom icon comes back within seconds.
 
-**Phase 4: All-users shortcuts**
+**Phase 4: All-users shortcuts** (done early, before Phase 3)
 - "Needs admin" detection and `--apply-elevated` flow.
 
 **Phase 5: Packaging and releases**
+- `packId` is `KyleGriffith.IconSwap` and must never change after the first release. It must not be `IconSwap`: Velopack installs into `%LocalAppData%\<packId>` and deletes that folder on uninstall, and `%LocalAppData%\IconSwap` holds the user's config and icons.
+- The `Velopack` package and the `vpk` tool must have the same version.
+- Updates are installed only when the user clicks the button in Settings (`SetAutoApplyOnStartup(false)`).
+- Uninstalling removes the startup entry but keeps `%LocalAppData%\IconSwap`, so changed shortcuts keep their icons.
+- Use `assets/app/IconSwap.ico` for the installer: pass it to `vpk pack` with `--icon` (also used for `Setup.exe` and the Installed apps entry).
 - Velopack integration (`VelopackApp.Build().Run()` at startup, update check in Settings).
 - `release.yml`: on tags `v*.*.*`, publish self-contained `win-x64`, `vpk pack`, upload to GitHub Releases.
 - Milestone: install from a release, then install an update through the app.
 
 **Phase 6: Polish for the public**
-- App icon, README with screenshots/GIF and install instructions, CONTRIBUTING.md, issue and PR templates, `assets/icons/SOURCES.md` complete.
+- README with screenshots/GIF and install instructions, third-party license notices in the installer, CONTRIBUTING.md, issue and PR templates, `assets/icons/SOURCES.md` complete.
 
 **Later (not now):** code signing, winget manifest, `.svg` input, extracting icons from `.exe`/`.dll`, ARM64 build.

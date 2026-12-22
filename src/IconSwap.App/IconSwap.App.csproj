@@ -3,18 +3,28 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon, which WPF itself doesn't have. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <!-- The program people run is IconSwap.exe, not IconSwap.App.exe. -->
     <AssemblyName>IconSwap</AssemblyName>
+    <!-- Start in Program.cs instead of the Main method WPF generates, so Velopack can go first. -->
+    <StartupObject>IconSwap.App.Program</StartupObject>
+    <!-- The icon of IconSwap.exe in Explorer and on the taskbar. -->
+    <ApplicationIcon>..\..\assets\app\IconSwap.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- UseWPF removes System.IO from the automatic usings; add it back. -->
     <Using Include="System.IO" />
+    <!-- Many Windows Forms names also exist in WPF, so don't import them everywhere. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
@@ -23,10 +33,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Built into the program, for the title bar and tray icon. -->
+    <Resource Include="..\..\assets\app\IconSwap.ico" Link="Assets\IconSwap.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Copies the bundled icons next to IconSwap.exe. -->
-    <Content Include="..\..\assets\icons\**\*.png;..\..\assets\icons\**\*.ico"
-             LinkBase="assets\icons"
-             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\icons\**\*.png;..\..\assets\icons\**\*.ico" LinkBase="assets\icons" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

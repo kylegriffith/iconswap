@@ -1,0 +1,43 @@
+# To release: git tag v1.2.3 (on main), then git push origin v1.2.3
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write # to create the GitHub release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test --configuration Release
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      # Lets vpk create small "delta" packages with only what changed. Does nothing for the first release.
+      - name: Download previous release
+        run: dotnet vpk download github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir artifacts/releases
+
+      - name: Pack
+        run: ./scripts/pack.ps1 -Version $env:TAG.Substring(1)
+
+      # A tag such as v1.2.3-beta.1 becomes a pre-release, which the app doesn't offer as an update.
+      - name: Publish release
+        run: |
+          $options = if ($env:TAG.Contains('-')) { @('--pre') } else { @() }
+          dotnet vpk upload github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir artifacts/releases `
+            --publish --tag $env:TAG --releaseName "IconSwap $env:TAG" @options

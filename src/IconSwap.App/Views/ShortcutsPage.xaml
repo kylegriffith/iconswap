@@ -2,6 +2,15 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="340" />
@@ -46,15 +55,11 @@
                     <DataTemplate>
                         <DockPanel ToolTip="{Binding ShortcutPath}">
                             <Image Source="{Binding Image}" Width="32" Height="32" Margin="0,0,12,0" />
-                            <Border DockPanel.Dock="Right" Padding="6,2" Margin="8,0,0,0" CornerRadius="4"
-                                    VerticalAlignment="Center"
-                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Badge}"
                                     Visibility="{Binding NeedsAdmin, Converter={StaticResource VisibleIfTrue}}">
                                 <TextBlock Text="Needs admin" FontSize="11" />
                             </Border>
-                            <Border DockPanel.Dock="Right" Padding="6,2" Margin="8,0,0,0" CornerRadius="4"
-                                    VerticalAlignment="Center"
-                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Badge}"
                                     Visibility="{Binding IsChanged, Converter={StaticResource VisibleIfTrue}}">
                                 <TextBlock Text="Changed" FontSize="11" />
                             </Border>
@@ -87,20 +92,36 @@
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                             <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="3" />
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <ui:VirtualizingWrapPanel Orientation="Vertical" />
+                            <ui:VirtualizingWrapPanel Orientation="Vertical" Margin="0,0,12,0" />
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Width="80" ToolTip="{Binding Path}">
+                            <Grid ToolTip="{Binding Path}">
+                                <Border>
+                                    <Border.Style>
+                                        <!-- Hidden when selected, so the accent color shows. -->
+                                        <Style TargetType="Border" BasedOn="{StaticResource GlassCard}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                    <Setter Property="Visibility" Value="Hidden" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                                <StackPanel Width="80" Margin="9,13">
                                 <Image Source="{Binding Thumbnail}" Width="48" Height="48" />
                                 <TextBlock Text="{Binding Name}" Margin="0,6,0,0" FontSize="12"
                                            TextAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -123,50 +144,82 @@
                            Text="{Binding SelectedShortcut.TargetPath}" />
             </StackPanel>
 
-            <StackPanel DockPanel.Dock="Bottom">
-                <TextBlock Margin="0,0,0,8" TextWrapping="Wrap" FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                           Visibility="{Binding SelectedShortcut.NeedsAdmin, Converter={StaticResource VisibleIfTrue}, FallbackValue=Collapsed}"
-                           Text="This shortcut is shared by all users. Changing those isn't supported yet." />
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <ui:Button Content="Apply" Appearance="Primary" HorizontalAlignment="Stretch"
                            Icon="{ui:SymbolIcon Checkmark24}"
+                           ToolTip="Changes your own shortcuts of this app"
                            Command="{Binding ApplyCommand}" />
+                <ui:Button Content="Apply with admin" Margin="0,8,0,0" HorizontalAlignment="Stretch"
+                           Icon="{ui:SymbolIcon Shield24}"
+                           ToolTip="Changes all shortcuts of this app, including those shared by all users. Windows asks for permission first."
+                           Visibility="{Binding HasAdminShortcuts, Converter={StaticResource VisibleIfTrue}}"
+                           Command="{Binding ApplyWithAdminCommand}" />
                 <ui:Button Content="Restore original" Margin="0,8,0,0" HorizontalAlignment="Stretch"
-                           Icon="{ui:SymbolIcon ArrowUndo24}"
-                           Command="{Binding RestoreCommand}" />
+                           Command="{Binding RestoreCommand}">
+                    <ui:Button.Style>
+                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                            <Setter Property="Icon" Value="{ui:SymbolIcon ArrowUndo24}" />
+                            <Style.Triggers>
+                                <!-- The shield announces that Windows will ask for permission. -->
+                                <DataTrigger Binding="{Binding RestoreNeedsAdmin}" Value="True">
+                                    <Setter Property="Icon" Value="{ui:SymbolIcon Shield24}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:Button.Style>
+                </ui:Button>
             </StackPanel>
 
-            <StackPanel Margin="0,12">
-                <Border Width="288" Height="288" CornerRadius="8" HorizontalAlignment="Left"
-                        BorderThickness="1"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        Background="{DynamicResource ControlFillColorDefaultBrush}">
-                    <Grid>
-                        <Image Source="{Binding Preview[2]}" Width="256" Height="256"
-                               AutomationProperties.Name="Preview at 256 pixels" />
-                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Setter Property="Text" Value="Select an icon to preview it" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedIcon}" Value="{x:Null}">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Grid>
-                </Border>
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Height="32">
-                    <Image Source="{Binding Preview[1]}" Width="32" Height="32"
-                           AutomationProperties.Name="Preview at 32 pixels" />
-                    <Image Source="{Binding Preview[0]}" Width="16" Height="16" Margin="12,0,0,0"
-                           AutomationProperties.Name="Preview at 16 pixels" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                <StackPanel>
+                    <!-- Every shortcut of the selected app -->
+                    <ItemsControl ItemsSource="{Binding SelectedApp}" Margin="0,0,0,12" Focusable="False"
+                                  AutomationProperties.Name="Shortcuts of this app">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Height="24" ToolTip="{Binding ShortcutPath}">
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Badge}"
+                                            Visibility="{Binding NeedsAdmin, Converter={StaticResource VisibleIfTrue}}">
+                                        <TextBlock Text="Needs admin" FontSize="11" />
+                                    </Border>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Badge}"
+                                            Visibility="{Binding IsChanged, Converter={StaticResource VisibleIfTrue}}">
+                                        <TextBlock Text="Changed" FontSize="11" />
+                                    </Border>
+                                    <Image Source="{Binding Image}" Width="16" Height="16" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding Location}" VerticalAlignment="Center" FontSize="12"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid Width="288" Height="288" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource GlassCard}" CornerRadius="8" />
+                            <Image Source="{Binding Preview[2]}" Width="256" Height="256"
+                                   AutomationProperties.Name="Preview at 256 pixels" />
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Setter Property="Text" Value="Select an icon to preview it" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedIcon}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0" Height="32">
+                        <Image Source="{Binding Preview[1]}" Width="32" Height="32"
+                               AutomationProperties.Name="Preview at 32 pixels" />
+                        <Image Source="{Binding Preview[0]}" Width="16" Height="16" Margin="12,0,0,0"
+                               AutomationProperties.Name="Preview at 16 pixels" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
         </DockPanel>
     </Grid>
 </UserControl>

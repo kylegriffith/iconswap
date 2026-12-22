@@ -22,10 +22,14 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IReadOnlyList<ShortcutFolder> _folders;
     private readonly ShortcutScanner _scanner;
     private readonly IShortcutImageReader _images;
-    private readonly IconService _icons;
+    private readonly IconService _shortcutIcons;
+    private readonly AppIconService _appIcons;
+    private readonly KeepIconsService _keepIcons;
     private readonly IExplorerRestarter _explorer;
     private readonly IDialogs _dialogs;
     private readonly List<IconFile> _browsedIcons = [];
+
+    private List<ShortcutViewModel> _allShortcuts = [];
 
     // Counts reloads, so an older one that is still running knows to stop.
     private int _iconLoad;
@@ -34,7 +38,9 @@ public sealed partial class MainViewModel : ObservableObject
         IReadOnlyList<ShortcutFolder> folders,
         ShortcutScanner scanner,
         IShortcutImageReader images,
-        IconService icons,
+        IconService shortcutIcons,
+        AppIconService appIcons,
+        KeepIconsService keepIcons,
         IExplorerRestarter explorer,
         IDialogs dialogs,
         SettingsViewModel settings)
@@ -42,7 +48,9 @@ public sealed partial class MainViewModel : ObservableObject
         _folders = folders;
         _scanner = scanner;
         _images = images;
-        _icons = icons;
+        _shortcutIcons = shortcutIcons;
+        _appIcons = appIcons;
+        _keepIcons = keepIcons;
         _explorer = explorer;
         _dialogs = dialogs;
         Settings = settings;
@@ -69,20 +77,25 @@ public sealed partial class MainViewModel : ObservableObject
 
     // The "Notify..." attributes also refresh things that depend on this property.
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(RestoreCommand))]
     public partial ShortcutViewModel? SelectedShortcut { get; set; }
+
+    /// <summary>The selected shortcut and all others of the same app. The buttons act on all of them.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAdminShortcuts))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ApplyWithAdminCommand), nameof(RestoreCommand))]
+    public partial IReadOnlyList<ShortcutViewModel> SelectedApp { get; private set; } = [];
 
     [ObservableProperty]
     public partial IconViewModel? SelectedIcon { get; set; }
 
     /// <summary>The selected icon at 16, 32 and 256 pixels, or null while there is nothing to show.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ApplyWithAdminCommand))]
     public partial IReadOnlyList<BitmapSource>? Preview { get; private set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(
-        nameof(RefreshCommand), nameof(ApplyCommand), nameof(RestoreCommand),
+        nameof(RefreshCommand), nameof(ApplyCommand), nameof(ApplyWithAdminCommand), nameof(RestoreCommand),
         nameof(BrowseCommand), nameof(RestartExplorerCommand))]
     public partial bool IsBusy { get; private set; }
 
@@ -103,37 +116,35 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool IsIdle => !IsBusy;
 
-    private bool CanApply => IsIdle && SelectedShortcut is { NeedsAdmin: false } && Preview is not null;
+    public bool HasAdminShortcuts => SelectedApp.Any(shortcut => shortcut.NeedsAdmin);
 
-    private bool CanRestore => IsIdle && SelectedShortcut is { NeedsAdmin: false, IsChanged: true };
+    /// <summary>True if Restore will show a Windows admin prompt.</summary>
+    [ObservableProperty]
+    public partial bool RestoreNeedsAdmin { get; private set; }
+
+    private bool CanApply => IsIdle && Preview is not null && SelectedApp.Any(shortcut => !shortcut.NeedsAdmin);
+
+    private bool CanApplyWithAdmin => IsIdle && Preview is not null && HasAdminShortcuts;
+
+    private bool CanRestore => IsIdle && SelectedApp.Any(shortcut => shortcut.IsChanged);
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task RefreshAsync() => RunAsync(async () =>
     {
+        await Task.Run(_keepIcons.Update);
         await LoadShortcutsAsync();
         await LoadIconsAsync();
     });
 
     [RelayCommand(CanExecute = nameof(CanApply))]
-    private Task ApplyAsync() => RunAsync(async () =>
-    {
-        var shortcut = SelectedShortcut!;
-        var icon = SelectedIcon!;
-        await Task.Run(() => _icons.SetIcon(shortcut.ShortcutPath, icon.Path));
-        shortcut.IsChanged = true;
-        await UpdateImageAsync(shortcut);
-        Show(InfoBarSeverity.Success, ChangedMessage(shortcut, $"{shortcut.Name} now uses “{icon.Name}”."));
-    });
+    private Task ApplyAsync() => ChangeAppAsync("Changed", (app, icon) => Task.Run(() => _appIcons.Apply(app, icon!.Path)));
+
+    [RelayCommand(CanExecute = nameof(CanApplyWithAdmin))]
+    private Task ApplyWithAdminAsync() =>
+        ChangeAppAsync("Changed", (app, icon) => Task.Run(() => _appIcons.ApplyWithAdminAsync(app, icon!.Path)));
 
     [RelayCommand(CanExecute = nameof(CanRestore))]
-    private Task RestoreAsync() => RunAsync(async () =>
-    {
-        var shortcut = SelectedShortcut!;
-        await Task.Run(() => _icons.Restore(shortcut.ShortcutPath));
-        shortcut.IsChanged = false;
-        await UpdateImageAsync(shortcut);
-        Show(InfoBarSeverity.Success, ChangedMessage(shortcut, $"{shortcut.Name} has its original icon back."));
-    });
+    private Task RestoreAsync() => ChangeAppAsync("Restored", (app, _) => Task.Run(() => _appIcons.RestoreAsync(app)));
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task BrowseAsync() => RunAsync(async () =>
@@ -171,7 +182,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnIconSearchChanged(string value) => Icons.Refresh();
 
-    partial void OnSelectedShortcutChanged(ShortcutViewModel? value) => IsMessageOpen = false;
+    partial void OnSelectedShortcutChanged(ShortcutViewModel? value)
+    {
+        IsMessageOpen = false;
+        SelectedApp = value is null ? [] : [.. _allShortcuts.Where(shortcut => shortcut.App == value.App)];
+        UpdateRestoreNeedsAdmin();
+    }
 
     // "async void" is only for event-like methods such as this one, where nobody can await the result.
     async partial void OnSelectedIconChanged(IconViewModel? value)
@@ -203,7 +219,7 @@ public sealed partial class MainViewModel : ObservableObject
         var selected = SelectedShortcut?.ShortcutPath;
         var items = await Task.Run(() =>
         {
-            var changed = _icons.GetChangedShortcuts();
+            var changed = _shortcutIcons.GetChangedShortcuts();
             return _scanner.Scan(_folders)
                 .Select(found => new ShortcutViewModel(found, AppGroup.For(found.Shortcut))
                 {
@@ -215,6 +231,7 @@ public sealed partial class MainViewModel : ObservableObject
                 .ToList();
         });
 
+        _allShortcuts = items;
         Shortcuts = CreateShortcutView(items);
         SelectedShortcut = items.Find(item => item.ShortcutPath == selected && MatchesSearch(item));
 
@@ -272,8 +289,41 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private async Task UpdateImageAsync(ShortcutViewModel shortcut) =>
-        shortcut.Image = await Task.Run(() => _images.Read(shortcut.ShortcutPath, ListImageSize));
+    /// <summary>Runs a change on the selected app, then updates the window and reports what happened.</summary>
+    private Task ChangeAppAsync(
+        string verb, Func<IReadOnlyList<ScannedShortcut>, IconViewModel?, Task<ChangeResult>> change) => RunAsync(async () =>
+    {
+        var app = SelectedApp;
+        try
+        {
+            var result = await change([.. app.Select(shortcut => shortcut.Scanned)], SelectedIcon);
+            var (severity, message) = ResultMessage.Describe(verb, app, result);
+            Show(severity, message);
+        }
+        finally
+        {
+            // Even after an error, some shortcuts may have changed.
+            await UpdateAsync(app);
+        }
+    });
+
+    private async Task UpdateAsync(IReadOnlyList<ShortcutViewModel> app)
+    {
+        await Task.Run(() =>
+        {
+            _keepIcons.Update();
+            var changed = _shortcutIcons.GetChangedShortcuts();
+            foreach (var shortcut in app)
+            {
+                shortcut.IsChanged = changed.Contains(shortcut.ShortcutPath);
+                shortcut.Image = _images.Read(shortcut.ShortcutPath, ListImageSize);
+            }
+        });
+        UpdateRestoreNeedsAdmin();
+    }
+
+    private void UpdateRestoreNeedsAdmin() =>
+        RestoreNeedsAdmin = SelectedApp.Any(shortcut => shortcut is { NeedsAdmin: true, IsChanged: true });
 
     /// <summary>Runs an action with the progress indicator on, and shows expected errors as a message.</summary>
     private async Task RunAsync(Func<Task> action)
@@ -300,11 +350,6 @@ public sealed partial class MainViewModel : ObservableObject
         Message = message;
         IsMessageOpen = true;
     }
-
-    private static string ChangedMessage(ShortcutViewModel shortcut, string message) =>
-        shortcut.Location == ShortcutFolder.TaskbarLabel
-            ? $"{message} If the taskbar still shows the old one, click Restart Explorer."
-            : message;
 
     private IconViewModel? FindIcon(string path) =>
         Icons.Cast<IconViewModel>().FirstOrDefault(icon => icon.Path.Equals(path, StringComparison.OrdinalIgnoreCase));

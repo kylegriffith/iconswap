@@ -8,6 +8,10 @@ namespace IconSwap.Core;
 /// </summary>
 public sealed class IconStore(string folder)
 {
+    /// <summary>True if the icon is one of our stored copies.</summary>
+    public bool Contains(IconLocation icon) =>
+        icon.Path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Converts the image if needed, stores it, and returns the path of the stored .ico.</summary>
     public string Import(string imagePath)
     {

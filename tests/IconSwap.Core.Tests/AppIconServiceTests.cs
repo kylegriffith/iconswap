@@ -40,7 +40,7 @@ public sealed class AppIconServiceTests : IDisposable
         _config = new ConfigStore(_temp.File("config.json"));
         var shortcuts = new IconService(_editor, new FakeNotifier(), icons, _config, log);
         _elevated = new FakeElevatedRunner(
-            new ElevatedChanges(_folders, new ShortcutScanner(_editor, log), shortcuts, _config, log));
+            new ElevatedChanges(_folders, new ShortcutScanner(_editor, log), shortcuts, _config, log), _config);
         _service = new AppIconService(shortcuts, _editor, new FakeNotifier(), icons, _config, _elevated);
     }
 
@@ -73,9 +73,11 @@ public sealed class AppIconServiceTests : IDisposable
     {
         var result = await _service.ApplyWithAdminAsync(Brave(), _image);
 
-        Assert.Equal([_desktop, _startMenu], result.Changed.Order());
+        // Includes the user's own shortcut, because the rule is for the whole app.
+        Assert.Equal(3, result.Changed.Count);
         Assert.StartsWith(_temp.File("icons"), IconOf(_startMenu).Path);
-        Assert.Equal(_original, IconOf(_taskbar));
+        Assert.Equal(IconOf(_startMenu), IconOf(_taskbar));
+        Assert.False(Assert.Single(_config.Load().Rules).IsPaused);
         Assert.Equal(_original, IconOf(_temp.File(@"shared\Shared web app.lnk")));
 
         _service.Apply(Brave(), _image);
@@ -98,6 +100,8 @@ public sealed class AppIconServiceTests : IDisposable
 
         Assert.True(result.AdminDeclined);
         Assert.Empty(result.Changed);
+        Assert.True(_elevated.WasPausedDuringPrompt);
+        Assert.Equal(_original, IconOf(_taskbar));
         Assert.Equal(_original, IconOf(_startMenu));
         Assert.Empty(_config.Load().Rules);
         Assert.Empty(_config.Load().OriginalIcons);
@@ -115,7 +119,8 @@ public sealed class AppIconServiceTests : IDisposable
         Assert.Equal([_taskbar], result.Changed);
         Assert.True(result.AdminDeclined);
         Assert.Equal(2, _config.Load().OriginalIcons.Count);
-        Assert.Single(_config.Load().Rules);
+        // Paused, so the background process doesn't undo the part that was restored.
+        Assert.True(Assert.Single(_config.Load().Rules).IsPaused);
     }
 
     [Fact]
@@ -153,17 +158,20 @@ public sealed class AppIconServiceTests : IDisposable
     private IconLocation IconOf(string path) => _editor.Read(path).Icon;
 
     /// <summary>Does the elevated work directly, without the admin prompt.</summary>
-    private sealed class FakeElevatedRunner(ElevatedChanges changes) : IElevatedRunner
+    private sealed class FakeElevatedRunner(ElevatedChanges changes, ConfigStore config) : IElevatedRunner
     {
         public bool Accept { get; set; } = true;
 
         public bool DoNothing { get; set; }
+
+        public bool WasPausedDuringPrompt { get; private set; }
 
         public List<string> Calls { get; } = [];
 
         public Task<bool> RunAsync(string mode, string ruleId)
         {
             Calls.Add(mode);
+            WasPausedDuringPrompt = config.Load().Rules.All(rule => rule.IsPaused);
             if (Accept && !DoNothing)
             {
                 Assert.True(changes.Run(mode, ruleId));

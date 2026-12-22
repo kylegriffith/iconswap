@@ -32,13 +32,16 @@ public sealed class AppIconService(
         return result with { NeedsAdmin = AdminPaths(app) };
     }
 
-    /// <summary>Changes the app's all-users shortcuts after a Windows admin prompt.</summary>
+    /// <summary>
+    /// Changes all of the app's shortcuts after a Windows admin prompt. If the user declines, nothing changes.
+    /// </summary>
     public async Task<ChangeResult> ApplyWithAdminAsync(IReadOnlyList<ScannedShortcut> app, string imagePath)
     {
         var identity = AppIdentity.For(app[0].Shortcut);
         var previousRule = FindRule(identity);
         var icon = new IconLocation(icons.Import(imagePath), 0);
-        var rule = SaveRule(identity, icon.Path);
+        // Paused, so the background process doesn't act on it while the prompt is still open.
+        var rule = SaveRule(identity, icon.Path, isPaused: true);
 
         // The elevated copy only edits shortcuts, so the backups are made here, before it runs.
         var paths = AdminPaths(app);
@@ -48,7 +51,15 @@ public sealed class AppIconService(
         {
             var accepted = await elevated.RunAsync(ElevatedChanges.ApplyMode, rule.Id);
             changed = accepted ? [.. paths.Where(path => HasIcon(path, icon))] : [];
-            return AdminResult(paths, changed, accepted);
+            var result = AdminResult(paths, changed, accepted);
+            if (changed.Count == 0)
+            {
+                return result;
+            }
+
+            SaveRule(identity, icon.Path);
+            var own = ChangeEach(OwnPaths(app), path => shortcuts.SetStoredIcon(path, icon));
+            return Combine(result, own);
         }
         finally
         {
@@ -74,17 +85,15 @@ public sealed class AppIconService(
         var identity = AppIdentity.For(app[0].Shortcut);
         var changedBefore = shortcuts.GetChangedShortcuts();
 
+        // From here on the background process must leave this app alone.
+        PauseRule(identity);
+
         var result = ChangeEach(OwnPaths(app).Where(changedBefore.Contains), path => shortcuts.Restore(path));
 
         IReadOnlyList<string> adminPaths = [.. AdminPaths(app).Where(changedBefore.Contains)];
         if (adminPaths.Count > 0)
         {
-            var admin = await RestoreWithAdminAsync(identity, adminPaths);
-            result = new ChangeResult([.. result.Changed, .. admin.Changed], [], [.. result.Failed, .. admin.Failed])
-            {
-                AdminDeclined = admin.AdminDeclined,
-                Error = result.Error,
-            };
+            result = Combine(result, await RestoreWithAdminAsync(identity, adminPaths));
         }
 
         var stillChanged = shortcuts.GetChangedShortcuts();
@@ -99,7 +108,7 @@ public sealed class AppIconService(
     private async Task<ChangeResult> RestoreWithAdminAsync(AppIdentity identity, IReadOnlyList<string> paths)
     {
         var config = configStore.Load();
-        var rule = FindRule(identity) ?? SaveRule(identity, editor.Read(paths[0]).Icon.Path);
+        var rule = FindRule(identity) ?? SaveRule(identity, editor.Read(paths[0]).Icon.Path, isPaused: true);
 
         var accepted = await elevated.RunAsync(ElevatedChanges.RestoreMode, rule.Id);
         IReadOnlyList<string> restored = accepted
@@ -163,12 +172,29 @@ public sealed class AppIconService(
     private IconRule? FindRule(AppIdentity identity) =>
         configStore.Load().Rules.FirstOrDefault(rule => rule.App == identity);
 
-    private IconRule SaveRule(AppIdentity identity, string iconPath)
+    private IconRule SaveRule(AppIdentity identity, string iconPath, bool isPaused = false)
     {
-        var rule = new IconRule(FindRule(identity)?.Id ?? Guid.NewGuid().ToString("N"), identity, iconPath);
+        var rule = new IconRule(FindRule(identity)?.Id ?? Guid.NewGuid().ToString("N"), identity, iconPath) { IsPaused = isPaused };
         ReplaceRule(identity, rule);
         return rule;
     }
+
+    private void PauseRule(AppIdentity identity)
+    {
+        if (FindRule(identity) is { } rule)
+        {
+            ReplaceRule(identity, rule with { IsPaused = true });
+        }
+    }
+
+    private static ChangeResult Combine(ChangeResult first, ChangeResult second) => new(
+        [.. first.Changed, .. second.Changed],
+        [.. first.NeedsAdmin, .. second.NeedsAdmin],
+        [.. first.Failed, .. second.Failed])
+    {
+        AdminDeclined = first.AdminDeclined || second.AdminDeclined,
+        Error = first.Error ?? second.Error,
+    };
 
     /// <summary>Stores the app's rule, or removes it if <paramref name="rule"/> is null.</summary>
     private void ReplaceRule(AppIdentity identity, IconRule? rule) =>

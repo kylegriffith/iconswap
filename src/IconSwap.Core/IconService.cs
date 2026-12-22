@@ -62,7 +62,15 @@ public sealed class IconService(
             return false;
         }
 
-        var original = new OriginalIcon(shortcutPath, editor.Read(shortcutPath).Icon);
+        var icon = editor.Read(shortcutPath).Icon;
+        if (icons.Contains(icon))
+        {
+            // Pinning a shortcut we changed copies our icon along with it, so that is not the
+            // original. Fall back to the program's own icon.
+            icon = new IconLocation("", 0);
+        }
+
+        var original = new OriginalIcon(shortcutPath, icon);
         // "with" copies a record with some values replaced, like dataclasses.replace().
         configStore.Update(config => config with { OriginalIcons = [.. config.OriginalIcons, original] });
         return true;

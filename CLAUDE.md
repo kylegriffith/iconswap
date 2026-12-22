@@ -74,18 +74,22 @@ Resolve these with `SHGetKnownFolderPath` where possible, not hard-coded strings
 ### Rules and persistence
 - Config lives in `%LocalAppData%\IconSwap\config.json`: custom logo folders, settings, and a list of **rules**.
 - A rule matches shortcuts by **target executable and arguments** (e.g. `...\brave.exe` with no arguments), not by `.lnk` path, so a shortcut recreated or newly pinned by an updater still gets the icon.
-- Arguments are part of the match because browser web apps (PWAs) can share the browser's executable; a rule for the browser must not change their icons.
+- Arguments are part of the match because browser web apps (PWAs) can share the browser's executable; a rule for the browser must not change their icons. Brave and other Chromium browsers add `--source-shortcut-location=...` depending on where a shortcut was placed; that argument is ignored.
+- Shortcuts without a file target (File Explorer, Store apps) are matched by their `.lnk` path.
+- All shortcuts of the same app (same match) are changed and restored together.
 - **Keep icons applied** (toggle, on by default): registers `IconSwap.exe --background` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin needed). Background mode re-applies all rules once at login, then uses `FileSystemWatcher` on the scanned folders with a debounce (~2 seconds) and re-applies when a matching shortcut changes. It shows a tray icon with Open and Exit.
 - Turning the toggle off removes the Run entry.
 
 ### Elevation
 - The main app always runs **non-elevated**.
-- Shortcuts that need admin (all-users locations) are listed with a "needs admin" badge. Applying to them launches `IconSwap.exe --apply-elevated <rule-id>` with a UAC prompt, only when the user clicks.
+- Shortcuts that need admin (all-users locations) are listed with a "needs admin" badge. Applying to them launches `IconSwap.exe --apply-elevated <rule-id>` with a UAC prompt, only when the user clicks. Restoring them uses `--restore-elevated <rule-id>` in the same way.
+- The elevated process only edits shortcuts in the all-users folders. The normal app writes the config (rule and backups) before it and verifies the result after it.
 
 ### Command-line modes (App)
 - `--background`: tray / watcher mode described above
 - `--reapply`: re-apply all rules once and exit
 - `--apply-elevated <rule-id>`: used internally for admin-only shortcuts
+- `--restore-elevated <rule-id>`: the same, for Restore original
 
 ### Logging
 Write a simple rolling log to `%LocalAppData%\IconSwap\logs\`. Log every shortcut change (path, old icon, new icon) so bug reports are easy to diagnose.
@@ -94,6 +98,7 @@ Write a simple rolling log to `%LocalAppData%\IconSwap\logs\`. Log every shortcu
 
 ## UI (IconSwap.App)
 
+- **Look:** `FluentWindow` with an Acrylic backdrop (Mica if Acrylic is unavailable), content extended into the title bar, see-through panels and card brushes instead of solid fills.
 - **Main window:** a searchable list of detected shortcuts, grouped by app (same target exe), showing the current icon, name, and location.
 - **Icon picker:** a grid of bundled icons plus icons from the user's custom folders, a search box, and a **Browse…** button (file dialog for a single `.png`/`.ico`). Show a preview at 16/32/256 px before applying.
 - Buttons: **Apply**, **Restore original**, **Restart Explorer**.
@@ -147,7 +152,7 @@ Each phase ends with a working, tested, committed state and a merged PR.
 - Rules matched by target exe and arguments, `--reapply`, `--background` with watcher, debounce, tray icon, HKCU Run registration toggle.
 - Milestone: change Brave's icon, simulate an updater by overwriting the `.lnk` with a fresh copy, confirm the custom icon comes back within seconds.
 
-**Phase 4: All-users shortcuts**
+**Phase 4: All-users shortcuts** (done early, before Phase 3)
 - "Needs admin" detection and `--apply-elevated` flow.
 
 **Phase 5: Packaging and releases**

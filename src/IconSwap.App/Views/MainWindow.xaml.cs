@@ -11,6 +11,7 @@ public partial class MainWindow : FluentWindow
         // Everything in the XAML that says {Binding ...} looks at the DataContext.
         DataContext = viewModel;
         InitializeComponent();
+        WindowBackdropType = ThemeService.Backdrop;
 
         Loaded += (_, _) =>
         {

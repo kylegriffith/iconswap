@@ -15,11 +15,11 @@ internal static class TestShortcut
 
     public static string Target { get; } = Path.Combine(Environment.SystemDirectory, "notepad.exe");
 
-    public static string Create(string path, IconLocation? icon = null)
+    public static string Create(string path, IconLocation? icon = null, string arguments = "--example \"two words\"")
     {
         var link = ShellLink.Create();
         link.SetPath(Target);
-        link.SetArguments("--example \"two words\"");
+        link.SetArguments(arguments);
         link.SetWorkingDirectory(Environment.SystemDirectory);
         link.SetDescription(Description);
         link.SetHotkey(Hotkey);

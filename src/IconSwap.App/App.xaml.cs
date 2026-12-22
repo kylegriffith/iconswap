@@ -37,6 +37,9 @@ public partial class App : Application
             .AddSingleton<IExplorerRestarter, ExplorerRestarter>()
             .AddSingleton<ShortcutScanner>()
             .AddSingleton<IconService>()
+            .AddSingleton<IElevatedRunner, ElevatedRunner>()
+            .AddSingleton<AppIconService>()
+            .AddSingleton<ElevatedChanges>()
             .AddSingleton<IDialogs, Dialogs>()
             .AddSingleton<ThemeService>()
             .AddSingleton<SettingsViewModel>()
@@ -51,6 +54,13 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Started by ourselves as administrator: do that one job without showing a window.
+        if (e.Args is [ElevatedChanges.ApplyMode or ElevatedChanges.RestoreMode, var ruleId])
+        {
+            Shutdown(RunElevated(e.Args[0], ruleId));
+            return;
+        }
+
         try
         {
             _services.GetRequiredService<MainWindow>().Show();
@@ -60,6 +70,19 @@ public partial class App : Application
             // The config file is damaged. Stop, so we don't overwrite the original-icon backups.
             MessageBox.Show(error.Message, "IconSwap", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    private int RunElevated(string mode, string ruleId)
+    {
+        try
+        {
+            return _services.GetRequiredService<ElevatedChanges>().Run(mode, ruleId) ? 0 : 1;
+        }
+        catch (Exception e) when (ExpectedErrors.Includes(e))
+        {
+            _services.GetRequiredService<IAppLog>().Write($"{mode} failed: {e.Message}");
+            return 1;
         }
     }
 

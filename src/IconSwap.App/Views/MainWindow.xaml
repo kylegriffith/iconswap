@@ -4,11 +4,11 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:IconSwap.App.Views"
                  Title="IconSwap"
-                 Width="1160" Height="720" MinWidth="960" MinHeight="600"
+                 Width="1160" Height="780" MinWidth="960" MinHeight="600"
                  WindowStartupLocation="CenterScreen"
-                 ExtendsContentIntoTitleBar="True"
-                 WindowBackdropType="Mica">
-    <Grid>
+                 ExtendsContentIntoTitleBar="True">
+    <!-- A light see-through tint, so text stays readable whatever is behind the window. -->
+    <Grid Background="{DynamicResource LayerFillColorDefaultBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />

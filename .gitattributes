@@ -1,0 +1,4 @@
+# Store text with LF in git; check out with each platform's own line endings.
+* text=auto
+*.ico binary
+*.png binary

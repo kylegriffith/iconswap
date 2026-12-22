@@ -43,6 +43,12 @@ public class KeepIconsServiceTests
             using (var key = Registry.CurrentUser.OpenSubKey(keyPath)!)
             {
                 Assert.Equal("command", key.GetValue("IconSwap"));
+                startup.UnregisterCommand("another copy of the app");
+                Assert.Equal("command", key.GetValue("IconSwap"));
+                startup.UnregisterCommand("command");
+                Assert.Null(key.GetValue("IconSwap"));
+
+                startup.Register("command");
                 startup.Unregister();
                 Assert.Null(key.GetValue("IconSwap"));
             }

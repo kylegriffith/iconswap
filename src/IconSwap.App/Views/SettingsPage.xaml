@@ -34,6 +34,34 @@
             </StackPanel>
         </ui:CardControl>
 
+        <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon ArrowDownload24}">
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Text="{Binding Version, StringFormat=IconSwap {0}}" />
+                    <TextBlock FontSize="12" TextWrapping="Wrap" MaxWidth="330" HorizontalAlignment="Left"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="{Binding UpdateStatus}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UpdateStatus}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </ui:CardControl.Header>
+            <Grid>
+                <ui:Button Content="Check for updates" Command="{Binding CheckForUpdatesCommand}" />
+                <!-- Covers the button above once there is something to install. -->
+                <ui:Button Content="Restart and update" Appearance="Primary" HorizontalAlignment="Stretch"
+                           Command="{Binding InstallUpdateCommand}"
+                           Visibility="{Binding IsUpdateReady, Converter={StaticResource VisibleIfTrue}}" />
+            </Grid>
+        </ui:CardControl>
+
         <ui:CardControl Margin="0,8,0,0" Icon="{ui:SymbolIcon DocumentText24}" Header="Log files">
             <ui:Button Content="Open folder" Command="{Binding OpenLogFolderCommand}" />
         </ui:CardControl>

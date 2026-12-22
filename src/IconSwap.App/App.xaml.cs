@@ -6,6 +6,7 @@ using IconSwap.App.ViewModels;
 using IconSwap.App.Views;
 using IconSwap.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Velopack.Sources;
 
 namespace IconSwap.App;
 
@@ -59,6 +60,7 @@ public partial class App : Application
             .AddSingleton<IBackgroundProcess, BackgroundProcess>()
             .AddSingleton<KeepIconsService>()
             .AddSingleton<IDialogs, Dialogs>()
+            .AddSingleton<IAppUpdater>(_ => new VelopackUpdater(new GithubSource(VelopackUpdater.RepositoryUrl, null, false)))
             .AddSingleton<ThemeService>()
             .AddSingleton<SettingsViewModel>()
             .AddSingleton<MainViewModel>()

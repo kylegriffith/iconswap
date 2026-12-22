@@ -6,6 +6,9 @@ namespace IconSwap.Core;
 public sealed class KeepIconsService(
     ConfigStore configStore, IStartupRegistration startup, IBackgroundProcess background, IAppLog log)
 {
+    /// <summary>What Windows runs at sign-in: this program in background mode.</summary>
+    public static string StartupCommand => $"\"{Environment.ProcessPath}\" {BackgroundProcess.Mode}";
+
     /// <summary>
     /// Call after anything that may change <see cref="AppConfig.NeedsBackground"/>. Without any
     /// rules, IconSwap doesn't start with Windows.
@@ -16,7 +19,7 @@ public sealed class KeepIconsService(
         {
             if (configStore.Load().NeedsBackground)
             {
-                startup.Register($"\"{Environment.ProcessPath}\" {BackgroundProcess.Mode}");
+                startup.Register(StartupCommand);
                 background.EnsureRunning();
             }
             else

@@ -14,15 +14,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IDialogs _dialogs;
     private readonly ThemeService _themes;
     private readonly KeepIconsService _keepIcons;
+    private readonly IAppUpdater _updater;
 
     public SettingsViewModel(
-        ConfigStore configStore, AppPaths paths, IDialogs dialogs, ThemeService themes, KeepIconsService keepIcons)
+        ConfigStore configStore, AppPaths paths, IDialogs dialogs, ThemeService themes, KeepIconsService keepIcons,
+        IAppUpdater updater)
     {
         _configStore = configStore;
         _paths = paths;
         _dialogs = dialogs;
         _themes = themes;
         _keepIcons = keepIcons;
+        _updater = updater;
+        UpdateStatus = updater.IsInstalled ? "" : "Updates only work in the installed version.";
 
         var config = configStore.Load();
         IconFolders = new ObservableCollection<string>(config.CustomIconFolders);
@@ -102,6 +106,54 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         IconFolders.Remove(folder);
         SaveFolders();
+    }
+
+    public string Version => _updater.CurrentVersion;
+
+    [ObservableProperty]
+    public partial string UpdateStatus { get; private set; }
+
+    /// <summary>True once an update is downloaded and can be installed.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
+    public partial bool IsUpdateReady { get; private set; }
+
+    private bool CanCheckForUpdates => _updater.IsInstalled && !IsUpdateReady;
+
+    // The generated command disables its button while this method is still running.
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
+    private async Task CheckForUpdatesAsync()
+    {
+        try
+        {
+            UpdateStatus = "Checking…";
+            if (await _updater.CheckAsync() is not { } version)
+            {
+                UpdateStatus = "You have the newest version.";
+                return;
+            }
+
+            await _updater.DownloadAsync(percent => UpdateStatus = $"Downloading version {version}: {percent}%");
+            UpdateStatus = $"Version {version} is ready to install.";
+            IsUpdateReady = true;
+        }
+        catch (UpdateFailedException e)
+        {
+            UpdateStatus = $"Could not get the update: {e.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void InstallUpdate()
+    {
+        try
+        {
+            _updater.InstallAndRestart();
+        }
+        catch (UpdateFailedException e)
+        {
+            UpdateStatus = $"Could not install the update: {e.Message}";
+        }
     }
 
     [RelayCommand]

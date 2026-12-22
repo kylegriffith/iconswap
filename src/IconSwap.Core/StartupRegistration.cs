@@ -23,4 +23,17 @@ public sealed class StartupRegistration(string keyPath) : IStartupRegistration
         using var key = Registry.CurrentUser.OpenSubKey(keyPath, writable: true);
         key?.DeleteValue(ValueName, throwOnMissingValue: false);
     }
+
+    /// <summary>
+    /// Removes the entry only if it has exactly this command, so uninstalling doesn't remove the entry
+    /// of another copy of the app.
+    /// </summary>
+    public void UnregisterCommand(string command)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(keyPath);
+        if (key?.GetValue(ValueName) as string == command)
+        {
+            Unregister();
+        }
+    }
 }

@@ -24,6 +24,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IShortcutImageReader _images;
     private readonly IconService _shortcutIcons;
     private readonly AppIconService _appIcons;
+    private readonly KeepIconsService _keepIcons;
     private readonly IExplorerRestarter _explorer;
     private readonly IDialogs _dialogs;
     private readonly List<IconFile> _browsedIcons = [];
@@ -39,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
         IShortcutImageReader images,
         IconService shortcutIcons,
         AppIconService appIcons,
+        KeepIconsService keepIcons,
         IExplorerRestarter explorer,
         IDialogs dialogs,
         SettingsViewModel settings)
@@ -48,6 +50,7 @@ public sealed partial class MainViewModel : ObservableObject
         _images = images;
         _shortcutIcons = shortcutIcons;
         _appIcons = appIcons;
+        _keepIcons = keepIcons;
         _explorer = explorer;
         _dialogs = dialogs;
         Settings = settings;
@@ -128,6 +131,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task RefreshAsync() => RunAsync(async () =>
     {
+        await Task.Run(_keepIcons.Update);
         await LoadShortcutsAsync();
         await LoadIconsAsync();
     });
@@ -307,6 +311,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await Task.Run(() =>
         {
+            _keepIcons.Update();
             var changed = _shortcutIcons.GetChangedShortcuts();
             foreach (var shortcut in app)
             {

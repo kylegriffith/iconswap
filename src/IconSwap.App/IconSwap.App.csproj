@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon, which WPF itself doesn't have. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <!-- The program people run is IconSwap.exe, not IconSwap.App.exe. -->
     <AssemblyName>IconSwap</AssemblyName>
     <!-- The icon of IconSwap.exe in Explorer and on the taskbar. -->
@@ -12,6 +14,9 @@
   <ItemGroup>
     <!-- UseWPF removes System.IO from the automatic usings; add it back. -->
     <Using Include="System.IO" />
+    <!-- Many Windows Forms names also exist in WPF, so don't import them everywhere. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>

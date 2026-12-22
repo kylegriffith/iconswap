@@ -14,6 +14,8 @@ dotnet test
 dotnet run --project src/IconSwap.App
 ```
 
+After you change an icon, IconSwap keeps running next to the clock so it can put the icon back after app updates. While it runs, Windows locks the program files: right-click the tray icon and choose **Exit** before building again.
+
 There is also a small command-line tool, mainly for testing:
 
 ```

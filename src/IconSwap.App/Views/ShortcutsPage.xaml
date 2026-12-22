@@ -151,7 +151,7 @@
                            Command="{Binding ApplyCommand}" />
                 <ui:Button Content="Apply with admin" Margin="0,8,0,0" HorizontalAlignment="Stretch"
                            Icon="{ui:SymbolIcon Shield24}"
-                           ToolTip="Changes the shortcuts shared by all users. Windows asks for permission first."
+                           ToolTip="Changes all shortcuts of this app, including those shared by all users. Windows asks for permission first."
                            Visibility="{Binding HasAdminShortcuts, Converter={StaticResource VisibleIfTrue}}"
                            Command="{Binding ApplyWithAdminCommand}" />
                 <ui:Button Content="Restore original" Margin="0,8,0,0" HorizontalAlignment="Stretch"

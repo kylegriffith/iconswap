@@ -78,7 +78,9 @@ Resolve these with `SHGetKnownFolderPath` where possible, not hard-coded strings
 - Arguments are part of the match because browser web apps (PWAs) can share the browser's executable; a rule for the browser must not change their icons. Brave and other Chromium browsers add `--source-shortcut-location=...` depending on where a shortcut was placed; that argument is ignored.
 - Shortcuts without a file target (File Explorer, Store apps) are matched by their `.lnk` path.
 - All shortcuts of the same app (same match) are changed and restored together.
-- **Keep icons applied** (toggle, on by default): registers `IconSwap.exe --background` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin needed). Background mode re-applies all rules once at login, then uses `FileSystemWatcher` on the scanned folders with a debounce (~2 seconds) and re-applies when a matching shortcut changes. It shows a tray icon with Open and Exit.
+- **Keep icons applied** (toggle, on by default): registers `IconSwap.exe --background` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (no admin needed). Background mode re-applies all rules once at login, then uses `FileSystemWatcher` on the scanned folders with a debounce (~2 seconds) and re-applies when a matching shortcut changes. It shows a tray icon with Open and Exit. It runs only while there is at least one rule, and ends by itself when the toggle is turned off or everything is restored.
+- All-users shortcuts are not re-applied in the background, because that would need a UAC prompt.
+- A rule is **paused** during a restore or an open UAC prompt, so the background process does not undo it. Config and log files are shared between processes and guarded by `CrossProcessLock`.
 - Turning the toggle off removes the Run entry.
 
 ### Elevation
@@ -87,10 +89,11 @@ Resolve these with `SHGetKnownFolderPath` where possible, not hard-coded strings
 - The elevated process only edits shortcuts in the all-users folders. The normal app writes the config (rule and backups) before it and verifies the result after it.
 
 ### Command-line modes (App)
-- `--background`: tray / watcher mode described above
+- `--background`: tray / watcher mode described above (single instance)
 - `--reapply`: re-apply all rules once and exit
 - `--apply-elevated <rule-id>`: used internally for admin-only shortcuts
 - `--restore-elevated <rule-id>`: the same, for Restore original
+- No arguments: opens the window, or brings an already open one to the front
 
 ### Logging
 Write a simple rolling log to `%LocalAppData%\IconSwap\logs\`. Log every shortcut change (path, old icon, new icon) so bug reports are easy to diagnose.

@@ -13,17 +13,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly AppPaths _paths;
     private readonly IDialogs _dialogs;
     private readonly ThemeService _themes;
+    private readonly KeepIconsService _keepIcons;
 
-    public SettingsViewModel(ConfigStore configStore, AppPaths paths, IDialogs dialogs, ThemeService themes)
+    public SettingsViewModel(
+        ConfigStore configStore, AppPaths paths, IDialogs dialogs, ThemeService themes, KeepIconsService keepIcons)
     {
         _configStore = configStore;
         _paths = paths;
         _dialogs = dialogs;
         _themes = themes;
+        _keepIcons = keepIcons;
 
         var config = configStore.Load();
         IconFolders = new ObservableCollection<string>(config.CustomIconFolders);
         _theme = config.Theme;
+        _keepIconsApplied = config.KeepIconsApplied;
         _glassDarkness = config.GlassDarkness ?? themes.GlassDarkness;
         themes.GlassDarkness = _glassDarkness;
     }
@@ -47,6 +51,21 @@ public sealed partial class SettingsViewModel : ObservableObject
             {
                 _configStore.Update(config => config with { Theme = value });
                 _themes.Apply(value);
+            }
+        }
+    }
+
+    private bool _keepIconsApplied;
+
+    public bool KeepIconsApplied
+    {
+        get => _keepIconsApplied;
+        set
+        {
+            if (SetProperty(ref _keepIconsApplied, value))
+            {
+                _configStore.Update(config => config with { KeepIconsApplied = value });
+                _keepIcons.Update();
             }
         }
     }

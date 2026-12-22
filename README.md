@@ -14,6 +14,14 @@ dotnet test
 dotnet run --project src/IconSwap.App
 ```
 
+The app window is still empty. Until it is ready, a small command-line tool can change icons:
+
+```
+dotnet run --project src/IconSwap.Cli -- list chrome
+dotnet run --project src/IconSwap.Cli -- set "C:\path\to\Shortcut.lnk" "C:\path\to\logo.png"
+dotnet run --project src/IconSwap.Cli -- restore "C:\path\to\Shortcut.lnk"
+```
+
 ## License
 
 [MIT](LICENSE)

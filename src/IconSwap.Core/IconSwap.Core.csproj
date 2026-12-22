@@ -2,6 +2,17 @@
 
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Gives us WPF's image decoding and resizing. No windows or XAML belong in this project. -->
+    <UseWPF>true</UseWPF>
+    <!-- The code generated for [LibraryImport] and [GeneratedComInterface] uses raw pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UseWPF removes System.IO from the automatic usings; add it back. -->
+    <Using Include="System.IO" />
+    <!-- Lets the tests use "internal" types, such as the COM declarations. -->
+    <InternalsVisibleTo Include="IconSwap.Core.Tests" />
+  </ItemGroup>
 
 </Project>

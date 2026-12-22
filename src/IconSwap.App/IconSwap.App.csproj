@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <!-- The program people run is IconSwap.exe, not IconSwap.App.exe. -->
+    <AssemblyName>IconSwap</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IconSwap.Core\IconSwap.Core.csproj" />
+  </ItemGroup>
+
+</Project>

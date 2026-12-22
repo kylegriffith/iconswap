@@ -1,0 +1,78 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using IconSwap.App.Services;
+using IconSwap.Core;
+
+namespace IconSwap.App.ViewModels;
+
+/// <summary>The settings page. Every change is saved immediately.</summary>
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly ConfigStore _configStore;
+    private readonly AppPaths _paths;
+    private readonly IDialogs _dialogs;
+    private readonly ThemeService _themes;
+
+    public SettingsViewModel(ConfigStore configStore, AppPaths paths, IDialogs dialogs, ThemeService themes)
+    {
+        _configStore = configStore;
+        _paths = paths;
+        _dialogs = dialogs;
+        _themes = themes;
+
+        var config = configStore.Load();
+        IconFolders = new ObservableCollection<string>(config.CustomIconFolders);
+        _theme = config.Theme;
+    }
+
+    /// <summary>Raised after a folder was added or removed, so the icon picker can reload.</summary>
+    public event EventHandler? IconFoldersChanged;
+
+    // An ObservableCollection tells the window when items are added or removed.
+    public ObservableCollection<string> IconFolders { get; }
+
+    public IReadOnlyList<AppTheme> Themes { get; } = Enum.GetValues<AppTheme>();
+
+    private AppTheme _theme;
+
+    public AppTheme Theme
+    {
+        get => _theme;
+        set
+        {
+            if (SetProperty(ref _theme, value))
+            {
+                _configStore.Update(config => config with { Theme = value });
+                _themes.Apply(value);
+            }
+        }
+    }
+
+    // [RelayCommand] generates "AddFolderCommand", which a button in XAML can bind to.
+    [RelayCommand]
+    private void AddFolder()
+    {
+        if (_dialogs.PickFolder() is { } folder && !IconFolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+        {
+            IconFolders.Add(folder);
+            SaveFolders();
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveFolder(string folder)
+    {
+        IconFolders.Remove(folder);
+        SaveFolders();
+    }
+
+    [RelayCommand]
+    private void OpenLogFolder() => _dialogs.OpenFolder(_paths.LogsFolder);
+
+    private void SaveFolders()
+    {
+        _configStore.Update(config => config with { CustomIconFolders = [.. IconFolders] });
+        IconFoldersChanged?.Invoke(this, EventArgs.Empty);
+    }
+}

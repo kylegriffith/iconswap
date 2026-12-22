@@ -36,6 +36,8 @@ IconSwap/
 ├─ assets/
 │  ├─ app/                  the app's own icon (exe, title bar, tray, installer)
 │  └─ icons/                bundled images + SOURCES.md (origin and license of each)
+├─ scripts/                 pack.ps1: builds the installer (used by release.yml, also works locally)
+├─ .config/                 dotnet-tools.json: the version of the vpk tool
 ├─ .github/
 │  ├─ workflows/            ci.yml, release.yml
 │  └─ dependabot.yml
@@ -160,12 +162,16 @@ Each phase ends with a working, tested, committed state and a merged PR.
 - "Needs admin" detection and `--apply-elevated` flow.
 
 **Phase 5: Packaging and releases**
+- `packId` is `KyleGriffith.IconSwap` and must never change after the first release. It must not be `IconSwap`: Velopack installs into `%LocalAppData%\<packId>` and deletes that folder on uninstall, and `%LocalAppData%\IconSwap` holds the user's config and icons.
+- The `Velopack` package and the `vpk` tool must have the same version.
+- Updates are installed only when the user clicks the button in Settings (`SetAutoApplyOnStartup(false)`).
+- Uninstalling removes the startup entry but keeps `%LocalAppData%\IconSwap`, so changed shortcuts keep their icons.
 - Use `assets/app/IconSwap.ico` for the installer: pass it to `vpk pack` with `--icon` (also used for `Setup.exe` and the Installed apps entry).
 - Velopack integration (`VelopackApp.Build().Run()` at startup, update check in Settings).
 - `release.yml`: on tags `v*.*.*`, publish self-contained `win-x64`, `vpk pack`, upload to GitHub Releases.
 - Milestone: install from a release, then install an update through the app.
 
 **Phase 6: Polish for the public**
-- README with screenshots/GIF and install instructions, CONTRIBUTING.md, issue and PR templates, `assets/icons/SOURCES.md` complete.
+- README with screenshots/GIF and install instructions, third-party license notices in the installer, CONTRIBUTING.md, issue and PR templates, `assets/icons/SOURCES.md` complete.
 
 **Later (not now):** code signing, winget manifest, `.svg` input, extracting icons from `.exe`/`.dll`, ARM64 build.
